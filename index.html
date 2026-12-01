@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스택짱 와이파이 설정</title>
+<meta name="description" content="StackChan 로봇에 블루투스로 와이파이(휴대폰 핫스팟 등)를 추가합니다.">
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1f1d2b; --muted: #6b6878;
+    --line: #e3dfd6; --accent: #2f6fde; --accent-ink: #ffffff;
+    --ok: #1f8a4c; --ok-bg: #e7f5ec; --err: #b3261e; --err-bg: #fbeaea;
+    --warn-bg: #fff6e0; --warn: #7a5600;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17161c; --card: #22212a; --ink: #f1eff7; --muted: #a9a6b6;
+      --line: #34323f; --accent: #6e9bff; --accent-ink: #0d0c12;
+      --ok: #6fd39a; --ok-bg: #18291f; --err: #ff8a80; --err-bg: #331b1b;
+      --warn-bg: #2e2716; --warn: #f2cf7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.6 system-ui, -apple-system, "Noto Sans KR", "Malgun Gothic", sans-serif;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.45rem; margin: 8px 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 16px; margin-bottom: 14px;
+  }
+  .card h2 { font-size: 1.05rem; margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+  .num {
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink); font-size: .85rem; font-weight: 700; flex: none;
+  }
+  ol, ul { margin: 0; padding-left: 1.2em; }
+  li { margin: 4px 0; }
+  .hint { color: var(--muted); font-size: .92rem; margin-top: 8px; }
+  button {
+    width: 100%; min-height: 52px; border: 0; border-radius: 12px; font-size: 1.05rem; font-weight: 700;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; }
+  input[type=text], input[type=password] {
+    width: 100%; min-height: 50px; padding: 10px 12px; font-size: 1.05rem;
+    border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink);
+  }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .95rem; }
+  .row input { width: 20px; height: 20px; }
+  .status { border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-weight: 600; display: none; }
+  .status.show { display: block; }
+  .status.info { background: var(--warn-bg); color: var(--warn); }
+  .status.ok { background: var(--ok-bg); color: var(--ok); }
+  .status.err { background: var(--err-bg); color: var(--err); }
+  .status small { display: block; font-weight: 400; margin-top: 4px; }
+  .notice { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 12px 14px; font-size: .95rem; }
+  .hidden { display: none; }
+  footer { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>스택짱 와이파이 설정</h1>
+  <p class="sub">휴대폰 블루투스로 로봇에 와이파이(휴대폰 핫스팟 등)를 추가합니다. 기존에 저장된 와이파이는 그대로 남습니다.</p>
+
+  <div id="unsupported" class="notice hidden">
+    이 브라우저는 블루투스 연결을 지원하지 않습니다. 갤럭시 휴대폰의 <b>크롬</b>으로 이 페이지를 열어 주세요.
+  </div>
+
+  <section class="card">
+    <h2><span class="num">1</span>로봇을 설정 대기 상태로</h2>
+    <ol>
+      <li>로봇을 켜고 <b>Welcome!</b> 화면에서 <b>Start</b>를 누릅니다.</li>
+      <li>고개 움직임 확인이 끝나면 <b>APP SETUP</b> 화면에서 <b>Next</b>를 누릅니다.</li>
+      <li>화면에 <b>“Look for me in the app”</b>이 보이면 준비 완료입니다.</li>
+    </ol>
+    <p class="hint">Welcome 화면이 나오지 않을 때(한 번 설정한 뒤): 메뉴의 <b>Setup</b> 앱 → <b>Wi-Fi</b> → <b>Change Wi-Fi</b> → <b>Next</b>.</p>
+    <p class="hint">핫스팟을 추가하려면 지금 <b>핫스팟을 켜 두세요</b>. 로봇이 실제로 접속해 본 뒤에 저장합니다. 핫스팟 대역은 <b>2.4GHz</b>여야 합니다(설정 → 연결 → 모바일 핫스팟 → 대역).</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span>로봇과 블루투스 연결</h2>
+    <button id="btnConnect">로봇 찾기</button>
+    <p class="hint">목록에서 <b>StackChan</b>을 고르세요. 휴대폰 블루투스와 위치(GPS)가 켜져 있어야 합니다.</p>
+    <div id="connStatus" class="status"></div>
+  </section>
+
+  <section class="card" id="wifiCard">
+    <h2><span class="num">3</span>와이파이 정보 입력</h2>
+    <label for="ssid">와이파이 이름 (SSID)</label>
+    <input id="ssid" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: Galaxy S24 1234">
+    <label for="pw">비밀번호</label>
+    <input id="pw" type="password" autocomplete="off" placeholder="비밀번호가 없으면 비워 두세요">
+    <div class="row"><input id="showPw" type="checkbox"><label for="showPw" style="margin:0;font-weight:400">비밀번호 보기</label></div>
+    <p class="hint">대소문자와 띄어쓰기까지 정확히 입력하세요. 입력한 내용은 로봇으로만 보내고 이 페이지나 다른 곳에 저장하지 않습니다.</p>
+    <div style="margin-top:14px"><button id="btnSend" disabled>로봇에 보내기</button></div>
+    <div id="wifiStatus" class="status"></div>
+  </section>
+
+  <footer>StackChan K151 · 공개 소스 펌웨어(m5stack/StackChan)의 블루투스 설정 기능을 사용합니다.</footer>
+</main>
+
+<script>
+(() => {
+  // m5stack/StackChan firmware/main/hal/utils/bleprph/bleprph.h
+  const SVC_MAIN = 'e2e5e5e0-1234-5678-1234-56789abcdef0';
+  const SVC_ALT  = 'e2e5e5ff-1234-5678-1234-56789abcdef0'; // used while waiting for setup
+  const CHR_CONFIG = 'e2e5e5e3-1234-5678-1234-56789abcdef0';
+
+  const $ = (id) => document.getElementById(id);
+  const btnConnect = $('btnConnect'), btnSend = $('btnSend');
+  let device = null, configChr = null, rxBuf = '';
+
+  function show(el, kind, text, detail) {
+    el.className = 'status show ' + kind;
+    el.textContent = text;
+    if (detail) { const s = document.createElement('small'); s.textContent = detail; el.appendChild(s); }
+  }
+
+  const FAIL_KO = {
+    not_2g4: '5GHz 와이파이입니다. 로봇은 2.4GHz만 연결할 수 있어요. 핫스팟 대역을 2.4GHz로 바꿔 주세요.',
+    ap_not_found: '와이파이를 찾지 못했어요. 이름(대소문자 포함), 2.4GHz 여부, 핫스팟이 켜져 있는지 확인해 주세요.',
+    authentication_failed: '비밀번호가 맞지 않아요. 다시 확인해 주세요.',
+    handshake_failed: '비밀번호가 맞지 않거나 연결 과정이 실패했어요. 비밀번호를 확인해 주세요.',
+    unsupported_security: '이 와이파이의 보안 방식은 로봇이 지원하지 않아요. 핫스팟 보안을 WPA2로 바꿔 주세요.',
+    weak_signal: '신호가 너무 약해요. 휴대폰을 로봇 가까이에 두세요.',
+    ap_full: '이 와이파이에 연결된 기기가 너무 많아요.',
+    association_failed: '와이파이 연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.',
+    connection_timeout: '연결 시간이 초과됐어요. 휴대폰을 가까이 두고 다시 시도해 주세요.',
+    busy: '로봇이 이미 연결을 시도하고 있어요. 잠시 기다려 주세요.',
+    invalid_configuration: '입력 형식이 올바르지 않아요.',
+  };
+
+  function onState(data) {
+    const st = $('wifiStatus');
+    switch (data.state) {
+      case 'wifiConnecting':
+        show(st, 'info', '로봇이 와이파이에 연결하는 중…', '최대 30초 정도 걸릴 수 있어요.');
+        btnSend.disabled = true;
+        break;
+      case 'wifiConnected':
+        show(st, 'ok', '연결 성공! 와이파이가 로봇에 저장됐어요.', '로봇이 몇 초 뒤 스스로 다시 시작합니다. 다시 켜지면 말을 걸어 보세요.');
+        btnSend.disabled = false;
+        break;
+      case 'wifiConnectFailed': {
+        const msg = FAIL_KO[data.errorCode] || '와이파이 연결에 실패했어요.';
+        show(st, 'err', msg, data.errorCode ? '오류 코드: ' + data.errorCode : '');
+        btnSend.disabled = false;
+        break;
+      }
+      case 'wifiDisconnected':
+        break;
+    }
+  }
+
+  function onNotify(ev) {
+    rxBuf += new TextDecoder().decode(ev.target.value);
+    let msg;
+    try { msg = JSON.parse(rxBuf); } catch (e) { if (rxBuf.length > 4096) rxBuf = ''; return; }
+    rxBuf = '';
+    if (msg && msg.cmd === 'notifyState' && msg.data) onState(msg.data);
+  }
+
+  async function write(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    if (configChr.writeValueWithResponse) await configChr.writeValueWithResponse(bytes);
+    else await configChr.writeValue(bytes);
+  }
+
+  function onDisconnected() {
+    configChr = null;
+    btnSend.disabled = true;
+    btnConnect.disabled = false;
+    btnConnect.textContent = '로봇 다시 찾기';
+    const st = $('wifiStatus');
+    if (!st.classList.contains('ok')) show($('connStatus'), 'err', '블루투스 연결이 끊겼어요.', '로봇이 설정 대기 화면인지 확인하고 다시 찾아 주세요.');
+    else show($('connStatus'), 'info', '로봇이 다시 시작하면서 연결이 끊겼어요. 정상입니다.');
+  }
+
+  async function connect() {
+    const cs = $('connStatus');
+    try {
+      btnConnect.disabled = true;
+      show(cs, 'info', '로봇을 찾는 중…');
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SVC_ALT] }, { services: [SVC_MAIN] }, { namePrefix: 'StackChan' }],
+        optionalServices: [SVC_ALT, SVC_MAIN],
+      });
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+      show(cs, 'info', '연결하는 중…');
+      const server = await device.gatt.connect();
+      let svc;
+      try { svc = await server.getPrimaryService(SVC_ALT); }
+      catch (e) { svc = await server.getPrimaryService(SVC_MAIN); }
+      configChr = await svc.getCharacteristic(CHR_CONFIG);
+      await configChr.startNotifications();
+      configChr.addEventListener('characteristicvaluechanged', onNotify);
+      show(cs, 'ok', '로봇과 연결됐어요: ' + (device.name || 'StackChan'));
+      btnConnect.textContent = '연결됨';
+      btnSend.disabled = false;
+      try { await write({ cmd: 'getWifiStatus' }); } catch (e) {}
+    } catch (e) {
+      btnConnect.disabled = false;
+      if (e && e.name === 'NotFoundError') show(cs, 'err', '로봇을 고르지 않았거나 찾지 못했어요.', '로봇 화면이 “Look for me in the app” 상태인지 확인하세요.');
+      else show(cs, 'err', '연결하지 못했어요.', String(e && e.message || e));
+    }
+  }
+
+  async function send() {
+    const ssid = $('ssid').value;
+    const password = $('pw').value;
+    const st = $('wifiStatus');
+    if (!ssid.trim()) { show(st, 'err', '와이파이 이름을 입력해 주세요.'); return; }
+    if (password && password.length < 8) { show(st, 'err', '비밀번호는 8자 이상이어야 해요. (비밀번호가 없는 와이파이면 비워 두세요)'); return; }
+    if (!configChr) { show(st, 'err', '먼저 로봇과 블루투스로 연결해 주세요.'); return; }
+    try {
+      btnSend.disabled = true;
+      show(st, 'info', '로봇에 보내는 중…');
+      await write({ cmd: 'setWifi', data: { ssid, password } });
+    } catch (e) {
+      btnSend.disabled = false;
+      show(st, 'err', '보내지 못했어요.', String(e && e.message || e));
+    }
+  }
+
+  $('showPw').addEventListener('change', (e) => { $('pw').type = e.target.checked ? 'text' : 'password'; });
+  btnConnect.addEventListener('click', connect);
+  btnSend.addEventListener('click', send);
+
+  if (!navigator.bluetooth) {
+    $('unsupported').classList.remove('hidden');
+    btnConnect.disabled = true;
+  }
+})();
+</script>
+</body>
+</html>
