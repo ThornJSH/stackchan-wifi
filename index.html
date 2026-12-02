@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>스택짱 와이파이 설정</title>
+<title>도비 와이파이 설정</title>
 <meta name="description" content="StackChan 로봇에 블루투스로 와이파이(휴대폰 핫스팟 등)를 추가합니다.">
 <style>
   :root {
@@ -61,12 +61,18 @@
   .status small { display: block; font-weight: 400; margin-top: 4px; }
   .notice { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 12px 14px; font-size: .95rem; }
   .hidden { display: none; }
+  .saved { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .saved-item { display: flex; gap: 8px; }
+  .saved-item button { min-height: 48px; font-size: 1rem; }
+  .saved-item .pick { flex: 1; text-align: left; padding: 0 14px; background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); font-weight: 600; }
+  .saved-item .pick.on { border-color: var(--accent); }
+  .saved-item .del { width: 64px; flex: none; background: transparent; color: var(--muted); border: 1.5px solid var(--line); font-weight: 600; }
   footer { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 18px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>스택짱 와이파이 설정</h1>
+  <h1>도비 와이파이 설정</h1>
   <p class="sub">휴대폰 블루투스로 로봇에 와이파이(휴대폰 핫스팟 등)를 추가합니다. 기존에 저장된 와이파이는 그대로 남습니다.</p>
 
   <div id="unsupported" class="notice hidden">
@@ -77,7 +83,8 @@
     <h2><span class="num">1</span>로봇을 설정 대기 상태로</h2>
     <ol>
       <li>로봇을 켜고 <b>Welcome!</b> 화면에서 <b>Start</b>를 누릅니다.</li>
-      <li>고개 움직임 확인이 끝나면 <b>APP SETUP</b> 화면에서 <b>Next</b>를 누릅니다.</li>
+      <li><b>SERVO TEST</b> 화면에서 <b>Skip</b>을 누릅니다. (Start를 눌렀다면 시험 후 <b>Next</b>)</li>
+      <li><b>APP SETUP</b> 화면에서 <b>Next</b>를 누릅니다.</li>
       <li>화면에 <b>“Look for me in the app”</b>이 보이면 준비 완료입니다.</li>
     </ol>
     <p class="hint">Welcome 화면이 나오지 않을 때(한 번 설정한 뒤): 메뉴의 <b>Setup</b> 앱 → <b>Wi-Fi</b> → <b>Change Wi-Fi</b> → <b>Next</b>.</p>
@@ -93,12 +100,17 @@
 
   <section class="card" id="wifiCard">
     <h2><span class="num">3</span>와이파이 정보 입력</h2>
+    <div id="savedBox" class="hidden">
+      <label style="margin-top:0">저장된 와이파이 (누르면 아래에 채워져요)</label>
+      <div id="savedList" class="saved"></div>
+    </div>
     <label for="ssid">와이파이 이름 (SSID)</label>
     <input id="ssid" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: Galaxy S24 1234">
     <label for="pw">비밀번호</label>
     <input id="pw" type="password" autocomplete="off" placeholder="비밀번호가 없으면 비워 두세요">
     <div class="row"><input id="showPw" type="checkbox"><label for="showPw" style="margin:0;font-weight:400">비밀번호 보기</label></div>
-    <p class="hint">대소문자와 띄어쓰기까지 정확히 입력하세요. 입력한 내용은 로봇으로만 보내고 이 페이지나 다른 곳에 저장하지 않습니다.</p>
+    <div class="row"><input id="remember" type="checkbox" checked><label for="remember" style="margin:0;font-weight:400">연결에 성공하면 이 휴대폰에 기억하기 (비밀번호 포함)</label></div>
+    <p class="hint">대소문자와 띄어쓰기까지 정확히 입력하세요. 기억한 와이파이는 <b>이 휴대폰의 크롬 안에만</b> 저장되고 다른 곳으로 보내지 않습니다. 필요 없으면 목록에서 “삭제”를 누르세요.</p>
     <div style="margin-top:14px"><button id="btnSend" disabled>로봇에 보내기</button></div>
     <div id="wifiStatus" class="status"></div>
   </section>
@@ -116,6 +128,56 @@
   const $ = (id) => document.getElementById(id);
   const btnConnect = $('btnConnect'), btnSend = $('btnSend');
   let device = null, configChr = null, rxBuf = '';
+  let pending = null; // 마지막으로 보낸 와이파이 (연결 성공 시 기억)
+
+  // ---- 이 휴대폰에 와이파이 기억 (localStorage, 브라우저 밖으로 보내지 않음) ----
+  const STORE_KEY = 'dobi.wifi.saved.v1';
+  function loadSaved() {
+    try {
+      const v = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+      return Array.isArray(v) ? v.filter(x => x && typeof x.ssid === 'string') : [];
+    } catch (e) { return []; }
+  }
+  function storeSaved(list) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function rememberWifi(ssid, password) {
+    const list = loadSaved().filter(x => x.ssid !== ssid);
+    list.unshift({ ssid, password: password || '', t: Date.now() });
+    storeSaved(list.slice(0, 10));
+    renderSaved();
+  }
+  function renderSaved() {
+    const list = loadSaved();
+    const box = $('savedBox'), wrap = $('savedList');
+    wrap.textContent = '';
+    box.classList.toggle('hidden', list.length === 0);
+    list.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'saved-item';
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'pick' + ($('ssid').value === item.ssid ? ' on' : '');
+      pick.textContent = item.ssid + (item.password ? '' : ' (비밀번호 없음)');
+      pick.addEventListener('click', () => {
+        $('ssid').value = item.ssid;
+        $('pw').value = item.password || '';
+        renderSaved();
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.textContent = '삭제';
+      del.addEventListener('click', () => {
+        if (!confirm('“' + item.ssid + '”을(를) 이 휴대폰에서 지울까요? (로봇에 저장된 것은 그대로예요)')) return;
+        storeSaved(loadSaved().filter(x => x.ssid !== item.ssid));
+        renderSaved();
+      });
+      row.appendChild(pick);
+      row.appendChild(del);
+      wrap.appendChild(row);
+    });
+  }
 
   function show(el, kind, text, detail) {
     el.className = 'status show ' + kind;
@@ -147,6 +209,8 @@
       case 'wifiConnected':
         show(st, 'ok', '연결 성공! 와이파이가 로봇에 저장됐어요.', '로봇이 몇 초 뒤 스스로 다시 시작합니다. 다시 켜지면 말을 걸어 보세요.');
         btnSend.disabled = false;
+        if (pending && $('remember').checked) rememberWifi(pending.ssid, pending.password);
+        pending = null;
         break;
       case 'wifiConnectFailed': {
         const msg = FAIL_KO[data.errorCode] || '와이파이 연결에 실패했어요.';
@@ -222,6 +286,7 @@
     try {
       btnSend.disabled = true;
       show(st, 'info', '로봇에 보내는 중…');
+      pending = { ssid, password };
       await write({ cmd: 'setWifi', data: { ssid, password } });
     } catch (e) {
       btnSend.disabled = false;
@@ -232,6 +297,8 @@
   $('showPw').addEventListener('change', (e) => { $('pw').type = e.target.checked ? 'text' : 'password'; });
   btnConnect.addEventListener('click', connect);
   btnSend.addEventListener('click', send);
+  $('ssid').addEventListener('input', renderSaved);
+  renderSaved();
 
   if (!navigator.bluetooth) {
     $('unsupported').classList.remove('hidden');
